@@ -5,13 +5,13 @@
 
 A local Windows app for putting together PDFs. Everything runs on your own machine — no uploads, no internet, no accounts.
 
-![three sections: Page Studio, PDF to Images, Mixed content to PDF](static/preview.png)
+![PDF Studio interface](static/preview.png)
 
 ## Download (Windows, no Python needed)
 
 Get the latest ready-to-run build from the [Releases page](https://github.com/maliksabahat/pdf-studio/releases/latest):
 
-- **`PDF-Studio-v2.0-Windows.zip`** — standalone app (about 56 MB).
+- **`PDF-Studio-v3.0-Windows.zip`** — standalone app (about 54 MB).
 
 To use it on any Windows PC:
 
@@ -39,7 +39,7 @@ Python 3.10 or newer is required. `waitress` is optional but recommended; withou
 
 ## Build the EXE again
 
-Double-click **`build_exe.bat`**. It installs PyInstaller if needed, bundles the app and static files, copies `READ ME.txt`, and creates a fresh ZIP in `dist\`.
+Double-click **`build_exe.bat`**. It installs PyInstaller if needed, bundles the app and static files, copies `READ ME.txt` and the printer helper scripts, and creates a fresh ZIP in `dist\`.
 
 The build uses:
 
@@ -51,7 +51,7 @@ python -m PyInstaller --noconfirm --clean --console ^
   --hidden-import waitress app.py
 ```
 
-## The three sections
+## The sections
 
 ### 1. Page Studio
 Drop in PDFs and images. Every PDF page and every image becomes a card.
@@ -99,6 +99,18 @@ Notes:
 - Excel formulas are evaluated for common functions (SUM, AVERAGE, MIN, MAX, COUNT) and the last calculated values are used when available.
 - HTML is converted from its text structure and tables; external CSS/JavaScript is not executed.
 
+### 4. Card Crop
+Drop one scan or photo of a CNIC / ID card. The front and back are detected, straightened and cropped to card size automatically, and a photo crop is taken from the front card. Drag the corner handles to fine-tune any crop — upside-down cards are straightened automatically.
+
+- **Save to folder** creates a new folder `<prefix><4 random digits>` inside `Desktop\5 lack apply\` (for example `asad1458`) and saves `front.jpg`, `back.jpg` and `pic.jpg` there. Works on any PC and any Windows user name: the first save on a new PC asks once which folder to use, and **Change…** next to Save folder picks a different one.
+- **Download all (ZIP)** saves the crops as one ZIP.
+- **Send to Page Studio** sends the crops to Page Studio to build a PDF.
+
+### 5. eSahulat Receipt Cloner
+Drop a receipt PDF (for example `PEF.pdf`). The receipt is prepared on the selected paper size (A4 / A5 / Letter / Legal), centred in its half of the page, copied to the other half, and the finished sheet is sent to the printer automatically. A5 output is always black & white. Set the printer and print options once — they are remembered for every drop.
+
+Silent printing uses a small local printer helper (`Printer-Helper.ps1`, port 8765). Run `Install-Printer-Helper.bat` once on a PC so it starts by itself with Windows. If the helper is not running, printing falls back to the browser's Windows print window.
+
 ## Good to know
 
 - **Privacy:** all processing happens locally. Files live in the `work/` folder and are deleted on the next launch.
@@ -119,10 +131,17 @@ pdf-studio/
 ├─ build_exe.bat           builds the standalone EXE + ZIP
 ├─ app.ico                 application icon
 ├─ READ ME.txt             instructions included in the EXE package
+├─ Printer-Helper.ps1      silent printer helper for eSahulat (port 8765)
+├─ Install-Printer-Helper.ps1 / .bat   starts the helper with Windows
+├─ Receipt-Printer-Launcher.ps1        opens the app in silent-print mode
+├─ Start-Receipt-Printer.bat           starts the helper + app
 ├─ requirements.txt        Python dependencies
 ├─ static/
 │  ├─ index.html           page structure
 │  ├─ app.js               front-end behaviour
+│  ├─ cardcrop.js          Card Crop panel + save to folder
+│  ├─ orient.js            upside-down card straightening, Flip, Clear all
+│  ├─ esahulat.js          eSahulat receipt cloner
 │  ├─ style.css            dark theme
 │  └─ preview.png          interface preview
 ├─ dist/

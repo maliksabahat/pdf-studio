@@ -403,7 +403,7 @@ function renderPages() {
   const fragment = document.createDocumentFragment();
   state.pages.forEach((page, index) => {
     const card = document.createElement("article");
-    card.className = "page-card";
+    card.className = "page-card" + (page.selected ? " selected" : "");
     if (page.key === state.landedKey) card.classList.add("landed");
     card.draggable = true;
     card.dataset.key = page.key;
@@ -414,6 +414,7 @@ function renderPages() {
       <div class="thumb-wrap">
         <img loading="lazy" draggable="false" src="${esc(page.thumb)}?rot=${page.rotation}" alt="${esc(page.name)} page ${page.page + 1}">
         <span class="page-badge">${esc(badge)}</span>
+        <button class="select-dot ${page.selected ? "on" : ""}" type="button" data-act="select" title="Select for merge / unmerge" aria-label="Select page for merge or unmerge" aria-pressed="${page.selected ? "true" : "false"}">${page.selected ? "?" : ""}</button>
         <div class="card-actions">
           <button class="icon-btn" type="button" data-act="view" title="View full size" aria-label="View page full size">${icon("i-expand")}</button>
           <button class="icon-btn" type="button" data-act="rotate" title="Rotate 90°" aria-label="Rotate page">${icon("i-rotate")}</button>
@@ -434,9 +435,17 @@ function renderPages() {
 
   grid.replaceChildren(fragment);
   state.landedKey = null;
-  $("#pageStat").textContent = `${state.pages.length} page${state.pages.length === 1 ? "" : "s"}`;
+  const selCount = state.pages.filter(p=>p.selected).length;
+  const selPages = state.pages.filter(p=>p.selected);
+  const canUnmerge = selCount === 1 && selPages[0].mergedFrom && selPages[0].mergedFrom.length === 2;
+  $("#pageStat").textContent = `${state.pages.length} page${state.pages.length === 1 ? "" : "s"}` + (selCount ? ` (${selCount} selected)` : "");
   $("#pageWorkspace").hidden = state.pages.length === 0;
   if (!state.pages.length) $("#pageResult").hidden = true;
+  const mergeBtn = $("#pageMerge");
+  if (mergeBtn) {
+    mergeBtn.disabled = !(selCount === 2 || canUnmerge);
+    mergeBtn.textContent = canUnmerge ? "Unmerge selected" : "Merge selected";
+  }
   updateDropVisibility();
 }
 
@@ -468,6 +477,7 @@ async function uploadPages(fileList, insertAt) {
           thumb: page.thumb,
           width: page.w,
           height: page.h,
+          selected: false,
         });
       });
     });
@@ -863,6 +873,147 @@ function wireUp() {
   });
   $("#pageBuild").addEventListener("click", buildPages);
 
+  async function mergeSelectedPages() {
+    const sel = state.pages.map((p, i) => ({p, i})).filter(x => x.p.selected);
+    // Unmerge: if exactly 1 selected merged page, restore its originals.
+    if (sel.length === 1 && sel[0].p.mergedFrom && sel[0].p.mergedFrom.length === 2) {
+      const idx = sel[0].i;
+      const originals = sel[0].p.mergedFrom.map(p => ({ ...p, key: nextKey(), selected: false }));
+      state.pages.splice(idx, 1, ...originals);
+      renderPages();
+      toast("Pages unmerged.", "success");
+      return;
+    }
+    if (sel.length !== 2) { toast("Select exactly 2 pages to merge (or 1 merged page to unmerge).", "error"); return; }
+    const [a, b] = sel;
+    setBusy("pages", true, "Merging 2 pages into one?");
+    try {
+      const load = async (item) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        // For photos, load the ORIGINAL uploaded bytes; the thumbnails are
+        // resized/JPEG-compressed and lose quality. For PDF pages, render at
+        // high DPI. Large thumbnail is only a last resort.
+        const thumbBase = item.p.thumb || "";
+        const fullThumb = thumbBase
+          ? thumbBase + (thumbBase.includes("?") ? "&" : "?") + "full=1"
+          : "";
+        const nameExt = (item.p.name || "").match(/\.[a-z0-9]+$/i);
+        const ext = nameExt ? nameExt[0].toLowerCase() : ".png";
+        const originalUrl = `/static/work-uploads/${item.p.uploadId}${ext}`;
+        const candidates = [
+          item.p.kind === "image" ? originalUrl : null,
+          `/api/images/page/${item.p.uploadId}/${item.p.page}?format=png&dpi=300`,
+          fullThumb,
+          item.p.thumb,
+        ].filter(Boolean);
+        let loaded = false;
+        for (const src of candidates) {
+          try {
+            img.src = src;
+            await img.decode();
+            if (img.naturalWidth > 10) { loaded = true; break; }
+          } catch (e) { /* try next */ }
+        }
+        if (!loaded) throw new Error("Could not load page image.");
+        // apply rotation
+        const rot = ((item.p.rotation % 360) + 360) % 360;
+        const swap = rot === 90 || rot === 270;
+        const c = document.createElement("canvas");
+        c.width = swap ? img.naturalHeight : img.naturalWidth;
+        c.height = swap ? img.naturalWidth : img.naturalHeight;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0,0,c.width,c.height);
+        ctx.save(); ctx.translate(c.width/2, c.height/2); ctx.rotate(rot * Math.PI/180);
+        ctx.drawImage(img, -img.naturalWidth/2, -img.naturalHeight/2);
+        ctx.restore();
+        return c;
+      };
+
+      const trimCanvas = (c) => {
+        // Trim uniform white-ish borders so centered content stays centered (no extra white area).
+        const ctx = c.getContext("2d");
+        const w = c.width, h = c.height;
+        const d = ctx.getImageData(0,0,w,h).data;
+        const isInk = (i) => (d[i] < 245 || d[i+1] < 245 || d[i+2] < 245) && d[i+3] > 10;
+        let top=0, bottom=h-1, left=0, right=w-1, found=false;
+        // find top
+        topLoop: for (let y=0; y<h; y+=2) { for (let x=0; x<w; x+=4) { const i=(y*w+x)*4; if (isInk(i)) { top=y; found=true; break topLoop; } } }
+        if (!found) return c; // blank
+        bottomLoop: for (let y=h-1; y>=top; y-=2) { for (let x=0; x<w; x+=4) { const i=(y*w+x)*4; if (isInk(i)) { bottom=y; break bottomLoop; } } }
+        leftLoop: for (let x=0; x<w; x+=2) { for (let y=top; y<=bottom; y+=4) { const i=(y*w+x)*4; if (isInk(i)) { left=x; break leftLoop; } } }
+        rightLoop: for (let x=w-1; x>=left; x-=2) { for (let y=top; y<=bottom; y+=4) { const i=(y*w+x)*4; if (isInk(i)) { right=x; break rightLoop; } } }
+        const pad = Math.round(Math.max(w,h) * 0.01); // small safe margin
+        left = Math.max(0, left-pad); top = Math.max(0, top-pad);
+        right = Math.min(w-1, right+pad); bottom = Math.min(h-1, bottom+pad);
+        const cw = right-left+1, ch = bottom-top+1;
+        if (cw < 10 || ch < 10 || (cw === w && ch === h)) return c;
+        const out = document.createElement("canvas");
+        out.width = cw; out.height = ch;
+        const octx = out.getContext("2d");
+        octx.fillStyle="#fff"; octx.fillRect(0,0,cw,ch);
+        octx.drawImage(c, left, top, cw, ch, 0, 0, cw, ch);
+        return out;
+      };
+
+      const [r1, r2] = await Promise.all([load(a), load(b)]);
+      const c1 = trimCanvas(r1);
+      const c2 = trimCanvas(r2);
+      // Stack vertically (top/bottom) as requested.
+      let W,H, x1,y1,w1,h1,x2,y2,w2,h2;
+      const pad = Math.max(20, Math.round(Math.max(c1.width,c2.width,c1.height,c2.height) * 0.01));
+      {
+        const targetW = Math.max(c1.width, c2.width);
+        // Never upscale a smaller page; that is what makes the merge look soft.
+        const s1 = Math.min(1, targetW / c1.width);
+        const s2 = Math.min(1, targetW / c2.width);
+        w1 = Math.round(c1.width*s1); h1 = Math.round(c1.height*s1);
+        w2 = Math.round(c2.width*s2); h2 = Math.round(c2.height*s2);
+        W = targetW + pad*2; H = h1 + h2 + pad*3;
+        x1 = pad + Math.round((targetW - w1)/2); y1 = pad;
+        x2 = pad + Math.round((targetW - w2)/2); y2 = pad*2 + h1;
+      }
+      const out = document.createElement("canvas");
+      out.width = W; out.height = H;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0,0,W,H);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(c1, x1,y1,w1,h1);
+      ctx.drawImage(c2, x2,y2,w2,h2);
+
+      const blob = await new Promise((res) => out.toBlob(res, "image/png"));
+      const fd = new FormData();
+      fd.append("files", new File([blob], "merged.png", {type:"image/png"}));
+      const data = await api("/api/pages/upload", { method:"POST", body: fd });
+      const f = (data.files||[])[0];
+      const pg = f && f.pages && f.pages[0];
+      if (!pg) throw new Error("Upload failed.");
+      // replace the two selected pages (keep position of first)
+      const indices = sel.map(x=>x.i).sort((m,n)=>n-m);
+      const insertAt = Math.min(a.i, b.i);
+      for (const idx of indices) state.pages.splice(idx,1);
+      state.pages.splice(insertAt, 0, {
+        key: nextKey(), uploadId: f.id, page: pg.index, rotation: 0,
+        name: "merged.png", kind: "image", thumb: pg.thumb, width: pg.w, height: pg.h, selected: false,
+        mergedFrom: [
+          { ...a.p, key: nextKey(), selected: false, mergedFrom: a.p.mergedFrom || null },
+          { ...b.p, key: nextKey(), selected: false, mergedFrom: b.p.mergedFrom || null },
+        ],
+      });
+      // clear selection on remaining
+      state.pages.forEach(p=>p.selected=false);
+      renderPages();
+      toast("2 pages merged into 1 page.", "success");
+    } catch (err) {
+      toast(err.message || "Merge failed.", "error");
+    } finally {
+      setBusy("pages", false);
+    }
+  }
+  const mergeBtn = $("#pageMerge");
+  if (mergeBtn) mergeBtn.addEventListener("click", mergeSelectedPages);
+
   $("#pageGrid").addEventListener("click", (event) => {
     const button = event.target.closest("button[data-act]");
     const card = event.target.closest(".page-card");
@@ -876,11 +1027,14 @@ function wireUp() {
 
     if (action === "view") {
       openLightbox(pageLightboxItems(), index);
+    } else if (action === "select") {
+      state.pages[index].selected = !state.pages[index].selected;
+      renderPages();
     } else if (action === "rotate") {
       state.pages[index].rotation = (state.pages[index].rotation + 90) % 360;
       renderPages();
     } else if (action === "duplicate") {
-      const copy = { ...state.pages[index], key: nextKey() };
+      const copy = { ...state.pages[index], key: nextKey(), selected: false };
       state.pages.splice(index + 1, 0, copy);
       renderPages();
       toast("Page duplicated", "info");
@@ -1006,7 +1160,7 @@ function wireUp() {
 
   // Navigation highlight
   const links = $$(".nav a");
-  const sections = ["pages", "images", "mixed"]
+  const sections = ["pages", "images", "mixed", "cardcrop", "esahulat"]
     .map((id) => document.getElementById(id))
     .filter(Boolean);
   if ("IntersectionObserver" in window) {

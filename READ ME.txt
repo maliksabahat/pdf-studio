@@ -46,6 +46,34 @@ Mixed content -> PDF
   view it full size, with arrows to move through the list.
   A Beta / test mode button under the list shows a development notice.
 
+Card Crop
+  Drop one scan or photo of a CNIC / ID card. The front and back are
+  detected, straightened and cropped to card size automatically, and a
+  photo crop is taken from the front card. Drag the corner handles to
+  fine-tune any crop, then save the images individually, download them
+  as a ZIP, or send them straight to Page Studio.
+
+  "Save to folder" creates a new folder inside Desktop\5 lack apply\
+  named <prefix><4 random digits> (for example asad1458) and saves
+  front.jpg, back.jpg and pic.jpg there. The popup shows the new folder
+  name and an "Open folder" button to view the saved images.
+
+  This works on any PC and any Windows user name - no setup needed.
+  The first save on a new PC asks once which folder to use (pick Desktop
+  or any other folder). Browsers do not remember folders after the app is
+  closed, so on some PCs it may ask once each time the app is started -
+  just pick the same folder again and every save after that is automatic.
+  Press "Change..." next to Save folder to choose a different folder at
+  any time. Where the app can save without asking, you can also type a
+  full path such as D:\cards in the box.
+
+eSahulat Receipt Cloner
+  Drop a receipt PDF (for example PEF.pdf). The receipt is prepared on
+  the selected paper size (A4 / A5 / Letter / Legal) and sent to the
+  printer automatically. Choose A5 to keep the output the same size as
+  an A5 receipt PDF; A5 output is always black & white. Set the printer
+  and print options once - they are remembered for every drop.
+
 
 GOOD TO KNOW
 

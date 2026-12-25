@@ -805,6 +805,17 @@ svg {
 
 .page-card.landed { animation: page-land 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
+.page-card.selected { box-shadow: 0 0 0 2px rgba(111, 211, 154, 0.95), 0 10px 24px rgba(0,0,0,0.22); }
+.select-dot {
+  position: absolute; bottom: 8px; right: 8px; width: 24px; height: 24px; border-radius: 999px;
+  border: 2px solid rgba(255,255,255,0.9); background: rgba(0,0,0,0.28); color: #fff;
+  font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 3; padding: 0;
+}
+.select-dot.on { background: #2f9e63; border-color: #2f9e63; color:#fff; }
+.select-dot:hover { transform: scale(1.06); }
+
+
 .thumb-wrap {
   position: relative;
   display: flex;
@@ -1299,6 +1310,352 @@ svg {
 
 .result .btn { margin-left: auto; flex: none; }
 
+/* -------------------------------------------------------------- card crop */
+body.save-modal-open { overflow: hidden; }
+
+.save-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.save-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 6, 14, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.save-card {
+  position: relative;
+  z-index: 1;
+  width: min(520px, 100%);
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 120px), #0d1428;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62);
+  animation: lightbox-in 0.2s ease-out;
+}
+
+.save-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.save-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ef0c2;
+}
+
+.save-check svg { width: 19px; height: 19px; }
+
+.save-head-text { flex: 1; min-width: 0; }
+
+.save-head-text h3 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.save-head-text p {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.save-folder {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 11px 14px;
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 11px;
+  background: rgba(34, 211, 238, 0.07);
+}
+
+.save-folder span {
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.save-folder strong {
+  color: #9ceff8;
+  font-size: 17px;
+  letter-spacing: 0.01em;
+  word-break: break-all;
+}
+
+.save-files {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.save-file {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.save-file img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.save-file span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.save-actions .btn { flex: 1; }
+
+.save-hint {
+  margin: 10px 0 0;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.save-hint b { color: var(--muted); }
+
+.save-hint .link-btn {
+  display: inline;
+  padding: 0;
+  font-size: 10.5px;
+  color: var(--accent, #7c6cff);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dir-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dir-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.dir-row .dir-reset {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 480px) {
+  .save-files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.card-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 20px;
+  align-items: start;
+}
+
+.card-main { min-width: 0; }
+
+.card-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.card-toolbar .btn { padding: 7px 12px; font-size: 12px; }
+
+.card-toolbar .icon-btn { margin-left: auto; }
+
+.card-tip {
+  color: var(--muted-2);
+  font-size: 11.5px;
+}
+
+.card-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(520px 260px at 50% 0%, rgba(124, 108, 255, 0.09), transparent 70%),
+    #0a1020;
+}
+
+.card-stage canvas {
+  display: block;
+  max-width: 100%;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.card-note {
+  margin: 12px 0 0;
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.crop-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.crop-result {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(6, 10, 20, 0.4);
+  animation: rise 0.25s ease;
+}
+
+.crop-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.crop-result-head strong { font-size: 13px; }
+
+.crop-result-head span {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.crop-shot {
+  position: relative;
+  aspect-ratio: 1011 / 638;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.crop-shot.photo {
+  aspect-ratio: 3 / 4;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.crop-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.crop-result-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.crop-result-actions .btn {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.photo-box {
+  position: absolute;
+  border: 1.5px solid var(--accent-2);
+  background: rgba(34, 211, 238, 0.12);
+  box-shadow: 0 0 0 1px rgba(4, 10, 20, 0.45), inset 0 0 22px rgba(34, 211, 238, 0.12);
+  cursor: move;
+  touch-action: none;
+}
+
+.photo-box::after {
+  content: "PHOTO";
+  position: absolute;
+  left: -1px;
+  top: -16px;
+  padding: 1px 5px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent-2);
+  color: #04212a;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  pointer-events: none;
+}
+
+.photo-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--accent-2);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.photo-handle.nw { left: 0; top: 0; }
+.photo-handle.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.photo-handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.photo-handle.se { left: 100%; top: 100%; }
+
+@media (max-width: 960px) {
+  .card-split { grid-template-columns: 1fr; }
+}
+
 /* ------------------------------------------------------------------ busy */
 .busy {
   position: absolute;
@@ -1647,7 +2004,7 @@ body.lightbox-open { overflow: hidden; }
   .topbar-inner { min-height: 60px; }
   .brand-text small { display: none; }
   .nav { gap: 2px; }
-  .nav a { padding: 7px 10px; font-size: 11px; }
+  .nav a { padding: 7px 9px; font-size: 10.5px; }
   .hero h1 { font-size: 31px; }
   .hero p { font-size: 14px; }
   .panel { padding: 17px; border-radius: 18px; }
@@ -1672,6 +2029,7 @@ body.lightbox-open { overflow: hidden; }
 
 @media (max-width: 430px) {
   .nav a { padding: 7px 8px; }
+  .brand-text { display: none; }
   .brand-text strong { font-size: 14px; }
   .logo-mark { width: 34px; height: 34px; border-radius: 10px; }
   .logo-mark svg { width: 19px; height: 19px; }

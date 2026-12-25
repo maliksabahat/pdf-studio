@@ -73,6 +73,14 @@
       <circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/>
       <circle cx="9" cy="18" r="1.1"/><circle cx="15" cy="18" r="1.1"/>
     </symbol>
+    <symbol id="i-card" viewBox="0 0 24 24">
+      <rect x="2.5" y="5.5" width="19" height="13" rx="2"/>
+      <circle cx="7.6" cy="10.3" r="1.5"/>
+      <path d="M5.2 15.6c.5-1.6 1.6-2.4 2.4-2.4s1.9.8 2.4 2.4M13.4 9.8h4.4M13.4 12.6h3.4M13.4 15.4h2.2"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24">
+      <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.2h7A1.5 1.5 0 0 1 19 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 17.5Z"/>
+    </symbol>
   </svg>
 
   <header class="topbar">
@@ -85,6 +93,8 @@
         <a href="#pages" class="active">Page Studio</a>
         <a href="#images">PDF → Images</a>
         <a href="#mixed">Mixed → PDF</a>
+        <a href="#cardcrop">Card Crop</a>
+        <a href="#esahulat">eSahulat Cloner</a>
       </nav>
     </div>
   </header>
@@ -169,6 +179,7 @@
           </label>
           <div class="toolbar-actions">
             <button class="btn ghost" id="pageAdd" type="button">+ Add files</button>
+            <button class="btn ghost" id="pageMerge" type="button" disabled title="Select 2 pages (use the circle on each card), then merge into one page">Merge selected</button>
             <button class="btn ghost danger-text" id="pageClear" type="button">Clear</button>
             <button class="btn primary" id="pageBuild" type="button">Create PDF</button>
           </div>
@@ -220,7 +231,7 @@
             <span>Image format</span>
             <select id="imageFormat">
               <option value="png">PNG — lossless</option>
-              <option value="jpg">JPG — smaller</option>
+              <option value="jpg" selected>JPG — smaller</option>
               <option value="webp">WEBP — modern</option>
             </select>
           </label>
@@ -228,14 +239,14 @@
             <span>Resolution</span>
             <select id="imageDpi">
               <option value="72">72 DPI — screen</option>
-              <option value="150" selected>150 DPI — standard</option>
+              <option value="150">150 DPI — standard</option>
               <option value="300">300 DPI — print</option>
-              <option value="600">600 DPI — high detail</option>
+              <option value="600" selected>600 DPI — high detail</option>
             </select>
           </label>
-          <label class="field" id="qualityField" hidden>
-            <span>Quality <b id="qualityValue">90</b></span>
-            <input type="range" id="imageQuality" min="40" max="100" value="90">
+          <label class="field" id="qualityField">
+            <span>Quality <b id="qualityValue">100</b></span>
+            <input type="range" id="imageQuality" min="40" max="100" value="100">
           </label>
           <label class="field">
             <span>Pages</span>
@@ -321,6 +332,161 @@
       <div class="busy" hidden><span class="spinner"></span><p>Converting documents…</p></div>
     </section>
 
+    <!-- ================= CARD CROP ================= -->
+    <section class="panel" id="cardcrop" data-section="cardcrop">
+      <div class="panel-head">
+        <span class="step">04</span>
+        <div class="panel-title">
+          <h2>Card Crop</h2>
+          <p>Drop a scan or photo of a CNIC / ID card. The front and back are found, straightened and cropped to card size — plus a ready-to-use photo crop. Drag the corner handles if the automatic crop needs a nudge.</p>
+        </div>
+        <span class="panel-stat" id="cardStat">No image</span>
+      </div>
+
+      <div class="dropzone" id="cardDrop" role="button" tabindex="0" aria-label="Drop a card scan here, or press Enter to browse">
+        <input type="file" id="cardInput" accept="image/*" hidden>
+        <span class="drop-icon"><svg><use href="#i-card"/></svg></span>
+        <h3>Drop a card scan or photo here</h3>
+        <p>One image that contains the front and back of the card.</p>
+        <button class="btn ghost" type="button" data-browse="cardInput">Browse image</button>
+        <span class="drop-note">JPG · PNG · WEBP · BMP · straight scans work best</span>
+      </div>
+
+      <div class="workspace card-workspace" id="cardWorkspace" hidden>
+        <div class="card-split">
+          <div class="card-main">
+            <div class="card-toolbar">
+              <button class="btn ghost" id="cardDetect" type="button">Auto detect</button>
+              <button class="btn ghost" id="cardSwap" type="button">Swap front / back</button>
+              <button class="btn ghost" id="cardRotate" type="button">Rotate 90°</button>
+              <button class="btn ghost danger-text" id="cardClear" type="button">Clear all</button>
+              <span class="card-tip" id="cardTip">Drag a corner handle to fine-tune the crop.</span>
+              <button class="icon-btn danger" id="cardRemove" type="button" title="Remove image" aria-label="Remove image"><svg><use href="#i-x"/></svg></button>
+            </div>
+            <div class="card-stage" id="cardStageWrap">
+              <canvas id="cardCanvas" aria-label="Card outlines — drag the corners to adjust"></canvas>
+            </div>
+            <p class="hint">Violet outline = front card, cyan outline = back card. Drag a whole outline to move it, or a corner handle to reshape it. Crops update when you let go.</p>
+          </div>
+
+          <div class="options-card">
+            <h3>Crop settings</h3>
+            <label class="field">
+              <span>Output width</span>
+              <select id="cardWidth">
+                <option value="1011" selected>1011 px — 300 DPI card</option>
+                <option value="1280">1280 px</option>
+                <option value="1600">1600 px</option>
+                <option value="2022">2022 px — 600 DPI</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>JPG quality <b id="cardQualityValue">92</b></span>
+              <input type="range" id="cardQuality" min="60" max="100" value="92">
+            </label>
+            <label class="check">
+              <input type="checkbox" id="cardFace" checked>
+              <span>Crop the photo from the front card</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="cardAutoOrient" checked>
+              <span>Auto-straighten upside-down cards</span>
+            </label>
+            <label class="field">
+              <span>Folder prefix</span>
+              <input id="cardPrefix" placeholder="e.g. asad" maxlength="24" spellcheck="false">
+            </label>
+            <div class="field">
+              <span>Save folder</span>
+              <div class="dir-row">
+                <input id="cardSaveDir" placeholder="Desktop\5 lack apply" spellcheck="false" aria-label="Save folder">
+                <button class="btn ghost dir-reset" id="cardSaveDirChange" type="button" title="Choose the folder where the cards are saved">Change…</button>
+              </div>
+            </div>
+            <button class="btn primary wide" id="cardSaveFolder" type="button" disabled>
+              <svg><use href="#i-folder"/></svg> Save to folder
+            </button>
+            <button class="btn ghost wide" id="cardDownloadAll" type="button" disabled>
+              <svg><use href="#i-download"/></svg> Download all (ZIP)
+            </button>
+            <button class="btn ghost wide" id="cardSend" type="button" disabled>Send to Page Studio</button>
+            <p class="card-note">Saves <b>front.jpg</b>, <b>back.jpg</b> and <b>pic.jpg</b> into <b>5 lack apply\&lt;prefix&gt;&lt;4 digits&gt;</b>. On a new PC the save folder is chosen once — press <b>Change…</b> if you want a different folder.</p>
+          </div>
+        </div>
+
+        <div class="crop-results" id="cardResults" hidden></div>
+      </div>
+      <div class="busy" hidden><span class="spinner"></span><p>Finding cards…</p></div>
+    </section>
+
+    <!-- ================= ESAHULAT RECEIPT CLONER ================= -->
+    <section class="panel" id="esahulat" data-section="esahulat">
+      <div class="panel-head">
+        <span class="step">05</span>
+        <div class="panel-title">
+          <h2>eSahulat Receipt Cloner</h2>
+          <p>Drop the receipt PDF (for example PEF.pdf). The receipt is prepared on the selected paper size and goes to the printer by itself - no clicks. A5 output is always black &amp; white (landscape, left/right copies).</p>
+        </div>
+        <span class="panel-stat" id="esahStat">Ready</span>
+      </div>
+
+      <div class="toolbar">
+        <label class="check">
+          <input type="checkbox" id="esahAuto" checked>
+          <span>Print automatically after drop</span>
+        </label>
+        <div class="toolbar-actions">
+          <button class="btn ghost" id="esahPrintAgain" type="button" disabled>Reprint</button>
+          <button class="btn ghost danger-text" id="esahClear" type="button">Clear all</button>
+        </div>
+      </div>
+
+      <div class="options-card" style="margin-top:14px">
+        <h3>Print settings - set once, saved for every drop</h3>
+        <div class="toolbar" style="margin:0">
+          <label class="field grow">
+            <span>Printer</span>
+            <select id="esahPrinter"><option value="">Loading printers...</option></select>
+          </label>
+          <label class="field">
+            <span>Colour</span>
+            <select id="esahColor">
+              <option value="color">Colour</option>
+              <option value="bw">Black &amp; white</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Page size</span>
+            <select id="esahPaper">
+              <option value="A4">A4</option>
+              <option value="A5">A5</option>
+              <option value="Letter">Letter</option>
+              <option value="Legal">Legal</option>
+            </select>
+          </label>
+          <button class="btn ghost" id="esahPrinterRefresh" type="button" title="Reload printer list">Refresh</button>
+        </div>
+        <p class="card-note" id="esahPrinterStatus" style="margin:8px 0 0">Checking printer helper...</p>
+      </div>
+
+      <div class="dropzone" id="esahDrop" role="button" tabindex="0" aria-label="Drop receipt PDFs here to print them" style="margin-top:14px">
+        <input type="file" id="esahInput" multiple accept=".pdf,application/pdf" hidden>
+        <span class="drop-icon"><svg><use href="#i-pdf"/></svg></span>
+        <h3>Drop PEF.pdf here - it prints by itself</h3>
+        <p>Drop one or many receipt PDFs. Each one is prepared on the selected paper size and printed (A5 = black &amp; white).</p>
+        <button class="btn ghost" type="button" data-browse="esahInput">Browse PDF</button>
+        <span class="drop-note">Prints silently with the settings above, no margins</span>
+      </div>
+
+      <div class="workspace" id="esahWorkspace" hidden>
+        <div class="card-stage">
+          <img id="esahPreview" alt="Preview of the sheet" style="display:block;max-width:100%;max-height:560px;background:#fff;border-radius:5px;box-shadow:0 16px 42px rgba(0,0,0,.45)">
+        </div>
+        <p class="hint">Preview of the sheet that was sent to the printer.</p>
+      </div>
+      <div class="busy" hidden><span class="spinner"></span><p>Working…</p></div>
+    </section>
+
     <footer class="footer">
       <div class="footer-about">
         <strong>PDF Studio</strong>
@@ -370,7 +536,35 @@
     </div>
   </div>
 
+  <div class="save-modal" id="cardSaveModal" hidden>
+    <div class="save-backdrop" data-save-close></div>
+    <div class="save-card" role="dialog" aria-modal="true" aria-labelledby="cardSaveTitle">
+      <div class="save-head">
+        <span class="save-check"><svg><use href="#i-check"/></svg></span>
+        <div class="save-head-text">
+          <h3 id="cardSaveTitle">Saved to your computer</h3>
+          <p id="cardSavePath"></p>
+        </div>
+        <button class="icon-btn" id="cardSaveClose" type="button" title="Close" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="save-folder">
+        <span>Folder name</span>
+        <strong id="cardSaveFolderName"></strong>
+      </div>
+      <div class="save-files" id="cardSaveFiles"></div>
+      <div class="save-actions">
+        <button class="btn ghost" id="cardSaveOpen" type="button"><svg><use href="#i-folder"/></svg> Open folder</button>
+        <button class="btn ghost danger-text" id="cardSaveClear" type="button">Clear all</button>
+        <button class="btn primary" id="cardSaveDone" type="button">Done</button>
+      </div>
+      <p class="save-hint">The images are saved as <b>front.jpg</b>, <b>back.jpg</b> and <b>pic.jpg</b>. If Explorer did not open with them, use <button class="link-btn" id="cardSaveManual" type="button">Choose the folder manually</button>.</p>
+    </div>
+  </div>
+
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <script src="/static/app.js"></script>
+  <script src="/static/cardcrop.js"></script>
+  <script src="/static/orient.js"></script>
+  <script src="/static/esahulat.js"></script>
 </body>
 </html>

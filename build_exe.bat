@@ -39,7 +39,11 @@ python -m PyInstaller --noconfirm --clean --console ^
 if errorlevel 1 goto fail
 
 copy /y "READ ME.txt" "dist\PDF Studio\READ ME.txt" >nul
-
+copy /y "Printer-Helper.ps1" "dist\PDF Studio\Printer-Helper.ps1" >nul
+copy /y "Install-Printer-Helper.ps1" "dist\PDF Studio\Install-Printer-Helper.ps1" >nul
+copy /y "Install-Printer-Helper.bat" "dist\PDF Studio\Install-Printer-Helper.bat" >nul
+copy /y "Receipt-Printer-Launcher.ps1" "dist\PDF Studio\Receipt-Printer-Launcher.ps1" >nul
+copy /y "Start-Receipt-Printer.bat" "dist\PDF Studio\Start-Receipt-Printer.bat" >nul
 echo.
 echo Creating ZIP package...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
